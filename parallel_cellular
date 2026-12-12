@@ -1,0 +1,50 @@
+import numpy as np
+
+def objective_grid(grid):
+    # Minimizes sum of squares along the parameter dimension (axis=2)
+    return np.sum(grid**2, axis=2)
+
+def parallel_cellular_ga(rows=10, cols=10, dim=4, bounds=(-10, 10), generations=100):
+    grid = np.random.uniform(bounds[0], bounds[1], (rows, cols, dim))
+    
+    for _ in range(generations):
+        fitness = objective_grid(grid)
+        
+        # Gather Von Neumann neighbors (Up, Down, Left, Right) in parallel via np.roll
+        up = np.roll(grid, -1, axis=0)
+        down = np.roll(grid, 1, axis=0)
+        left = np.roll(grid, -1, axis=1)
+        right = np.roll(grid, 1, axis=1)
+        
+        fit_up = np.roll(fitness, -1, axis=0)
+        fit_down = np.roll(fitness, 1, axis=0)
+        fit_left = np.roll(fitness, -1, axis=1)
+        fit_right = np.roll(fitness, 1, axis=1)
+        
+        # Stack neighbors and select the fittest neighbor for every cell simultaneously
+        neighbors = np.stack([up, down, left, right], axis=2)       # (rows, cols, 4, dim)
+        neighbor_fits = np.stack([fit_up, fit_down, fit_left, fit_right], axis=2) # (rows, cols, 4)
+        
+        best_n_idx = np.argmin(neighbor_fits, axis=2)
+        row_idx, col_idx = np.meshgrid(np.arange(rows), np.arange(cols), indexing='ij')
+        best_neighbor = neighbors[row_idx, col_idx, best_n_idx]
+        
+        # Parallel Crossover & Mutation
+        alpha = np.random.rand(rows, cols, dim)
+        offspring = alpha * grid + (1 - alpha) * best_neighbor
+        
+        mutation_mask = np.random.rand(rows, cols, dim) < 0.1
+        offspring += mutation_mask * np.random.normal(0, 0.3, (rows, cols, dim))
+        offspring = np.clip(offspring, bounds[0], bounds[1])
+        
+        # Synchronous replacement if offspring is fitter
+        offspring_fit = objective_grid(offspring)
+        improve_mask = (offspring_fit < fitness)[:, :, None]
+        grid = np.where(improve_mask, offspring, grid)
+        
+    final_fit = objective_grid(grid)
+    min_idx = np.unravel_index(np.argmin(final_fit), final_fit.shape)
+    return grid[min_idx], final_fit[min_idx]
+
+best_cell, best_val = parallel_cellular_ga()
+print(f"Cellular GA Best Cell: {best_cell}\nCellular GA Best Fitness: {best_val:.6f}")
