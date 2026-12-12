@@ -1,0 +1,43 @@
+import numpy as np
+
+def objective_func(x):
+    return np.sum(x**2)
+
+def genetic_algorithm(pop_size=50, dim=5, bounds=(-10, 10), generations=100, mutation_rate=0.1):
+    # Initialize population
+    pop = np.random.uniform(bounds[0], bounds[1], (pop_size, dim))
+    
+    for gen in range(generations):
+        fitness = np.array([objective_func(ind) for ind in pop])
+        
+        # Elitism: keep the best individual
+        best_idx = np.argmin(fitness)
+        new_pop = [pop[best_idx].copy()]
+        
+        while len(new_pop) < pop_size:
+            # Tournament selection
+            idx1, idx2 = np.random.choice(pop_size, 2, replace=False)
+            parent1 = pop[idx1] if fitness[idx1] < fitness[idx2] else pop[idx2]
+            
+            idx3, idx4 = np.random.choice(pop_size, 2, replace=False)
+            parent2 = pop[idx3] if fitness[idx3] < fitness[idx4] else pop[idx4]
+            
+            # Uniform Crossover
+            mask = np.random.rand(dim) < 0.5
+            child = np.where(mask, parent1, parent2)
+            
+            # Gaussian Mutation
+            if np.random.rand() < mutation_rate:
+                child += np.random.normal(0, 0.5, dim)
+                child = np.clip(child, bounds[0], bounds[1])
+                
+            new_pop.append(child)
+            
+        pop = np.array(new_pop)
+
+    fitness = np.array([objective_func(ind) for ind in pop])
+    best_idx = np.argmin(fitness)
+    return pop[best_idx], fitness[best_idx]
+
+best_sol, best_val = genetic_algorithm()
+print(f"GA Best Solution: {best_sol}\nGA Best Fitness: {best_val:.6f}")
