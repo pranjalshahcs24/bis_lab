@@ -1,0 +1,50 @@
+import numpy as np
+
+def objective(x):
+    return np.sum(x**2)
+
+def gwo(num_wolves=30, dim=5, bounds=(-10, 10), max_iter=100):
+    wolves = np.random.uniform(bounds[0], bounds[1], (num_wolves, dim))
+    
+    alpha_pos, beta_pos, delta_pos = np.zeros(dim), np.zeros(dim), np.zeros(dim)
+    alpha_score, beta_score, delta_score = np.inf, np.inf, np.inf
+    
+    for t in range(max_iter):
+        for i in range(num_wolves):
+            wolves[i] = np.clip(wolves[i], bounds[0], bounds[1])
+            fitness = objective(wolves[i])
+            
+            if fitness < alpha_score:
+                delta_score, delta_pos = beta_score, beta_pos.copy()
+                beta_score, beta_pos = alpha_score, alpha_pos.copy()
+                alpha_score, alpha_pos = fitness, wolves[i].copy()
+            elif fitness < beta_score:
+                delta_score, delta_pos = beta_score, beta_pos.copy()
+                beta_score, beta_pos = fitness, wolves[i].copy()
+            elif fitness < delta_score:
+                delta_score, delta_pos = fitness, wolves[i].copy()
+                
+        a = 2 - t * (2 / max_iter)  # Linearly decreases from 2 to 0
+        
+        for i in range(num_wolves):
+            for leader_pos in (alpha_pos, beta_pos, delta_pos):
+                pass
+            
+            r1, r2 = np.random.rand(dim), np.random.rand(dim)
+            A1, C1 = 2 * a * r1 - a, 2 * r2
+            X1 = alpha_pos - A1 * np.abs(C1 * alpha_pos - wolves[i])
+            
+            r1, r2 = np.random.rand(dim), np.random.rand(dim)
+            A2, C2 = 2 * a * r1 - a, 2 * r2
+            X2 = beta_pos - A2 * np.abs(C2 * beta_pos - wolves[i])
+            
+            r1, r2 = np.random.rand(dim), np.random.rand(dim)
+            A3, C3 = 2 * a * r1 - a, 2 * r2
+            X3 = delta_pos - A3 * np.abs(C3 * delta_pos - wolves[i])
+            
+            wolves[i] = (X1 + X2 + X3) / 3.0
+            
+    return alpha_pos, alpha_score
+
+best_wolf, best_score = gwo()
+print(f"GWO Alpha Position: {best_wolf}\nGWO Best Score: {best_score:.6f}")
