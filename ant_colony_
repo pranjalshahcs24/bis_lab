@@ -1,0 +1,49 @@
+import numpy as np
+
+def aco_tsp(num_cities=10, num_ants=20, iterations=100, alpha=1.0, beta=2.0, rho=0.5, q=100):
+    np.random.seed(42)
+    coords = np.random.rand(num_cities, 2) * 100
+    dist_matrix = np.linalg.norm(coords[:, None] - coords[None, :], axis=-1)
+    np.fill_diagonal(dist_matrix, np.inf)
+    
+    pheromone = np.ones((num_cities, num_cities))
+    best_tour = None
+    best_length = np.inf
+    
+    for _ in range(iterations):
+        all_tours = []
+        all_lengths = []
+        
+        for _ in range(num_ants):
+            visited = [np.random.randint(num_cities)]
+            while len(visited) < num_cities:
+                curr = visited[-1]
+                unvisited = [c for c in range(num_cities) if c not in visited]
+                
+                tau = pheromone[curr, unvisited] ** alpha
+                eta = (1.0 / dist_matrix[curr, unvisited]) ** beta
+                probs = (tau * eta) / np.sum(tau * eta)
+                
+                next_city = np.random.choice(unvisited, p=probs)
+                visited.append(next_city)
+                
+            length = sum(dist_matrix[visited[i], visited[(i + 1) % num_cities]] for i in range(num_cities))
+            all_tours.append(visited)
+            all_lengths.append(length)
+            
+            if length < best_length:
+                best_length = length
+                best_tour = visited
+                
+        # Pheromone evaporation and deposit
+        pheromone *= (1 - rho)
+        for tour, length in zip(all_tours, all_lengths):
+            for i in range(num_cities):
+                u, v = tour[i], tour[(i + 1) % num_cities]
+                pheromone[u, v] += q / length
+                pheromone[v, u] += q / length
+                
+    return best_tour, best_length
+
+tour, length = aco_tsp()
+print(f"ACO Best Tour: {tour}\nACO Shortest Distance: {length:.2f}")
