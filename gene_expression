@@ -1,0 +1,72 @@
+import random
+import math
+
+FUNCTIONS = {'+': 2, '-': 2, '*': 2}
+TERMINALS = ['x', '1']
+
+class Chromosome:
+    def __init__(self, head_len=4):
+        self.head_len = head_len
+        self.tail_len = head_len * (2 - 1) + 1  # max arity = 2
+        self.genes = (
+            [random.choice(list(FUNCTIONS.keys()) + TERMINALS) for _ in range(self.head_len)] +
+            [random.choice(TERMINALS) for _ in range(self.tail_len)]
+        )
+
+    def evaluate(self, x_val):
+        # Decode Karva expression tree level-by-level
+        idx = 0
+        def eval_node():
+            nonlocal idx
+            symbol = self.genes[idx]
+            idx += 1
+            if symbol == 'x':
+                return x_val
+            elif symbol == '1':
+                return 1.0
+            else:
+                left = eval_node()
+                right = eval_node()
+                if symbol == '+': return left + right
+                if symbol == '-': return left - right
+                if symbol == '*': return left * right
+        return eval_node()
+
+def fitness_func(chrom, data):
+    error = sum((chrom.evaluate(x) - y)**2 for x, y in data)
+    return error / len(data)
+
+def gene_expression_programming(pop_size=60, generations=100):
+    # Target function: y = x^2 + x
+    data = [(x, x**2 + x) for x in range(-5, 6)]
+    pop = [Chromosome(head_len=4) for _ in range(pop_size)]
+    
+    for _ in range(generations):
+        pop.sort(key=lambda c: fitness_func(c, data))
+        if fitness_func(pop[0], data) < 1e-6:
+            break
+            
+        new_pop = [pop[0]]  # Elitism
+        while len(new_pop) < pop_size:
+            p1, p2 = random.sample(pop[:20], 2)
+            child = Chromosome(p1.head_len)
+            
+            # One-point recombination
+            pt = random.randint(1, len(p1.genes) - 1)
+            child.genes = p1.genes[:pt] + p2.genes[pt:]
+            
+            # Point mutation preserving head/tail validity
+            for i in range(len(child.genes)):
+                if random.random() < 0.1:
+                    if i < child.head_len:
+                        child.genes[i] = random.choice(list(FUNCTIONS.keys()) + TERMINALS)
+                    else:
+                        child.genes[i] = random.choice(TERMINALS)
+            new_pop.append(child)
+        pop = new_pop
+        
+    best = min(pop, key=lambda c: fitness_func(c, data))
+    return best.genes, fitness_func(best, data)
+
+genes, mse = gene_expression_programming()
+print(f"GEP Best Chromosome (Karva): {''.join(genes)}\nGEP Mean Squared Error: {mse:.6f}")
