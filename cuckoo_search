@@ -1,0 +1,45 @@
+import numpy as np
+import math
+
+def objective(x):
+    return np.sum(x**2)
+
+def levy_flight(dim, beta=1.5):
+    sigma = (math.gamma(1 + beta) * math.sin(math.pi * beta / 2) / 
+            (math.gamma((1 + beta) / 2) * beta * 2**((beta - 1) / 2)))**(1 / beta)
+    u = np.random.normal(0, sigma, dim)
+    v = np.random.normal(0, 1, dim)
+    return u / (np.abs(v)**(1 / beta))
+
+def cuckoo_search(n_nests=25, dim=5, bounds=(-10, 10), max_iter=150, pa=0.25):
+    nests = np.random.uniform(bounds[0], bounds[1], (n_nests, dim))
+    fitness = np.array([objective(n) for n in nests])
+    
+    for _ in range(max_iter):
+        best_nest = nests[np.argmin(fitness)]
+        
+        # Generate new solutions via Levy flights
+        for i in range(n_nests):
+            step = 0.01 * levy_flight(dim) * (nests[i] - best_nest)
+            new_nest = np.clip(nests[i] + step, bounds[0], bounds[1])
+            new_fit = objective(new_nest)
+            
+            # Random nest comparison
+            j = np.random.randint(n_nests)
+            if new_fit < fitness[j]:
+                nests[j] = new_nest
+                fitness[j] = new_fit
+                
+        # Abandon a fraction (pa) of worse nests and build new ones
+        abandon = np.random.rand(n_nests) < pa
+        for i in range(n_nests):
+            if abandon[i]:
+                d1, d2 = np.random.choice(n_nests, 2, replace=False)
+                nests[i] = np.clip(nests[i] + np.random.rand() * (nests[d1] - nests[d2]), bounds[0], bounds[1])
+                fitness[i] = objective(nests[i])
+                
+    best_idx = np.argmin(fitness)
+    return nests[best_idx], fitness[best_idx]
+
+best_nest, best_val = cuckoo_search()
+print(f"CS Best Solution: {best_nest}\nCS Best Fitness: {best_val:.6f}")
